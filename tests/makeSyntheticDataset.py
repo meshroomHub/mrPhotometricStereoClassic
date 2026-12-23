@@ -14,6 +14,7 @@ Output layout:
     ├── masks/A.png                  # Mask of pose A only (pose B uses all the pixels)
     ├── groundTruth/A_normals.exr    # Ground truth normals (camera coordinates) and albedo per pose
     ├── groundTruth/A_albedo.exr
+    ├── groundTruth/A_height.exr     # Ground truth height of the object towards the camera (NaN on the sphere)
     ├── groundTruth/spheres.json     # Calibration spheres of every view, as a shape file (usable as sphere file)
     ├── cameraInit.sfm               # SfMData from aliceVision_cameraInit (one pose per "ps_" folder)
     ├── cameraPoses.sfm              # Same SfMData with an arbitrary rotation per pose
@@ -104,7 +105,8 @@ def perspectiveSphere(width, height, sphere, focal):
 def makeScene(width, height, sphere, bumps, seed, focal=None):
     """
     Return the ground truth (H, W, 3) normals and albedo of a tilted plane with Gaussian bumps and a calibration sphere,
-    the (H, W, 1) mask of the sphere, the (H, W, 3) viewing directions and the circle of the sphere (cx, cy, radius).
+    the (H, W, 1) mask of the sphere, the (H, W, 3) viewing directions, the circle of the sphere (cx, cy, radius) and
+    the (H, W) height h of the object (towards the camera, NaN on the sphere).
     The normals of a surface of height h (towards the camera) are proportional to (-dh/dx, -dh/dy, -1).
     With a focal, the sphere is seen in perspective (the plane and the bumps are normal fields: they do not depend on
     the camera model), otherwise with an orthographic camera.
@@ -112,9 +114,11 @@ def makeScene(width, height, sphere, bumps, seed, focal=None):
     yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)
     gradientX = np.full((height, width), PLANE_GRADIENT[0], np.float32)
     gradientY = np.full((height, width), PLANE_GRADIENT[1], np.float32)
+    heightField = PLANE_GRADIENT[0] * xx + PLANE_GRADIENT[1] * yy
     for bx, by, sigma, amplitude in bumps:
         bx, by, sigma, amplitude = bx * width, by * height, sigma * height, amplitude * height
         bump = amplitude * np.exp(-((xx - bx) ** 2 + (yy - by) ** 2) / (2 * sigma * sigma))
+        heightField += bump
         gradientX -= (xx - bx) / (sigma * sigma) * bump
         gradientY -= (yy - by) / (sigma * sigma) * bump
     normals = np.stack([-gradientX, -gradientY, -np.ones_like(gradientX)], axis=2)
@@ -139,9 +143,11 @@ def makeScene(width, height, sphere, bumps, seed, focal=None):
         sphereNormals = np.stack([nx, ny, -np.sqrt(np.clip(1 - d2, 0, 1))], axis=2)
     normals = np.where(inside, sphereNormals, normals)
     albedo = np.where(inside, np.float32(SPHERE_ALBEDO), albedo)
+    heightField = np.where(inside[..., 0], np.nan, heightField)
 
     normals /= np.linalg.norm(normals, axis=2, keepdims=True)
-    return normals.astype(np.float32), albedo.astype(np.float32), inside, views.astype(np.float32), sphere
+    return (normals.astype(np.float32), albedo.astype(np.float32), inside, views.astype(np.float32), sphere,
+            heightField.astype(np.float32))
 
 
 def writeExr(path, pixels):
@@ -164,7 +170,7 @@ def createSyntheticDataset(root, width=320, height=240, nbLights=8, noise=0.002,
                      (the one given to CameraInit), instead of an orthographic camera.
 
     Returns:
-        SimpleNamespace with the paths, the ground truth normals and calibration spheres (cx, cy, radius in pixels)
+        SimpleNamespace with the paths, the ground truth normals, heights and calibration spheres (cx, cy, radius in pixels)
         per pose name ("A", "B"), the pose ids per pose name, and the light directions and intensities.
     """
     if not shutil.which("aliceVision_cameraInit"):
@@ -173,14 +179,14 @@ def createSyntheticDataset(root, width=320, height=240, nbLights=8, noise=0.002,
     root = Path(root).absolute()
     rng = np.random.default_rng(seed)
     directions, intensities = makeLights(nbLights)
-    groundTruth, spheres = {}, {}
+    groundTruth, spheres, heights = {}, {}, {}
     (root / "groundTruth").mkdir(parents=True, exist_ok=True)
 
     focal = (width / 2) / np.tan(np.radians(fieldOfView) / 2) if perspective else None
     for name, (cx, cy, radius) in SPHERES.items():
         folder = root / "images" / f"ps_{name}"
         folder.mkdir(parents=True, exist_ok=True)
-        normals, albedo, sphereMask, views, spheres[name] = makeScene(
+        normals, albedo, sphereMask, views, spheres[name], heightField = makeScene(
             width, height, (cx * width, cy * height, radius * height), BUMPS[name], ord(name), focal)
         ambient = 0.04 * albedo
         for i in range(nbLights):
@@ -195,6 +201,8 @@ def createSyntheticDataset(root, width=320, height=240, nbLights=8, noise=0.002,
         writeExr(folder / "img_ambient.exr", ambient)
         writeExr(root / "groundTruth" / f"{name}_normals.exr", normals)
         writeExr(root / "groundTruth" / f"{name}_albedo.exr", albedo)
+        writeExr(root / "groundTruth" / f"{name}_height.exr", heightField[..., None])
+        heights[name] = heightField
         groundTruth[name] = normals
 
     (root / "masks").mkdir(exist_ok=True)
@@ -250,7 +258,7 @@ def createSyntheticDataset(root, width=320, height=240, nbLights=8, noise=0.002,
 
     return SimpleNamespace(root=root, width=width, height=height, sfmPath=str(sfmPath), posedSfmPath=str(posedSfmPath),
                            lightsPath=str(lightsPath), spheresPath=str(spheresPath), maskFolder=str(root / "masks"),
-                           groundTruth=groundTruth, spheres=spheres, poseIds=poseIds,
+                           groundTruth=groundTruth, heights=heights, spheres=spheres, poseIds=poseIds,
                            directions=directions, intensities=intensities)
 
 
@@ -281,7 +289,7 @@ def main():
     print(f"  SfMData+poses:  {dataset.posedSfmPath}")
     print(f"  Lights:         {dataset.lightsPath}")
     print(f"  Masks:          {dataset.maskFolder}")
-    print(f"  Ground truth:   {dataset.root / 'groundTruth'} (normals, albedo, spheres.json)")
+    print(f"  Ground truth:   {dataset.root / 'groundTruth'} (normals, albedo, height, spheres.json)")
 
 
 if __name__ == "__main__":

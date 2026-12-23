@@ -2,15 +2,17 @@
 
 Meshroom plugin providing Python implementations of AliceVision photometric stereo nodes, with the same inputs and
 outputs, so they are drop-in replacements in the photometric stereo pipeline
-(`CameraInit → SphereDetection → LightingCalibration → PhotometricStereo`):
+(`CameraInit → SphereDetection → LightingCalibration → PhotometricStereo → NormalIntegration`):
 
 - **SphereDetectionPy**: detection of the calibration spheres, running the AliceVision detection network with
   [ONNX Runtime](https://onnxruntime.ai), or manually defined spheres.
 - **LightingCalibrationPy**: light directions and intensities from the calibration spheres (numpy), reading only the
   area of the spheres from the images.
 - **PhotometricStereoHalide**: normal and albedo maps, with the per-pixel computations in [Halide](https://halide-lang.org).
+- **NormalIntegrationPy**: depth maps from the normal maps (numpy), written with the
+  [OpenEXR](https://openexr.com) Python bindings.
 
-The `photometricStereoHalide` pipeline template uses the 3 Python nodes.
+The `photometricStereoHalide` pipeline template uses the 4 Python nodes.
 
 ## Layout
 
@@ -20,12 +22,14 @@ repo/
 │   ├── photometricStereo/PhotometricStereoHalide.py   # Meshroom nodes
 │   ├── photometricStereo/SphereDetectionPy.py
 │   ├── photometricStereo/LightingCalibrationPy.py
+│   ├── photometricStereo/NormalIntegrationPy.py
 │   └── photometricStereoHalide.mgt                    # Pipeline template using the Python nodes
 ├── photometricStereoHalide/                           # Implementation (importable from the plugin root)
 │   ├── halidePipelines.py                             # Halide pipelines (per-pixel computations)
 │   ├── photometricStereo.py                           # Per-pose orchestration
 │   ├── sphereDetection.py                             # Calibration sphere detection (ONNX Runtime)
 │   ├── lightingCalibration.py                         # Lighting calibration from the spheres
+│   ├── normalIntegration.py                           # Normal integration (depth maps)
 │   └── dataIO.py                                      # SfMData, light files, image read/write (pyalicevision)
 ├── tests/
 ├── ci/runTests.sh                                     # Test script run by the GitHub workflow (.github/)
@@ -33,7 +37,8 @@ repo/
 ```
 
 The plugin is a rez plugin: `../package.py` registers it in `MESHROOM_REZ_PLUGINS` and defines the nodes' execution
-environment in `MRPHOTOMETRICSTEREO_SUBREQUIRES` (`aliceVision`, `pyoiio`, `pyhalide`, `pyonnxruntime`). The plugin
+environment in `MRPHOTOMETRICSTEREO_SUBREQUIRES` (`aliceVision`, `pyoiio`, `pyhalide`, `pyonnxruntime`, `OpenEXR`).
+`OpenEXR` (Python bindings >= 3.3, for the double matrices of the depth map metadata) is a `rez pip` package. The plugin
 root is added to the `PYTHONPATH` of the execution environment, which makes `photometricStereoHalide` importable.
 
 ## SphereDetectionPy
@@ -112,10 +117,32 @@ The pipelines are JIT-compiled once per process (~1s), then vectorized (AVX2) an
 On 12 images of 4000x3000 (16 cores), the node takes 4.1s against 10.7s for the C++ node: ~0.6s of Halide compute,
 ~0.7s of JIT compilation, the rest being image reading and writing.
 
+## NormalIntegrationPy
+
+For each pose of the SfMData whose normal map is in the input folder (the PhotometricStereo output folder:
+`<POSE_ID>_normals.exr`, in camera coordinates, and `<POSE_ID>_mask.png` if any), the normals are integrated with the
+AliceVision algorithm: the gradient field is computed from the normals (null outside of the mask), and the Poisson
+equation with Neumann boundary conditions is solved with a discrete cosine transform (implemented with numpy FFTs).
+
+- **Perspective** (`perspective`, default): the pinhole intrinsics of the view give K (scaled to the normal map
+  size), and the integrated quantity is `-log(depth)`: the depth is known up to a scale factor.
+- **Orthographic**: the integrated quantity is the depth itself, known up to an offset.
+
+The median depth over the mask is set to 10 focal lengths. The output `<POSE_ID>_depthMap.exr` is the distance to the
+camera center (AliceVision depth map convention), -1 outside of the mask. When the pose is known, the depth map has the
+camera metadata of the AliceVision depth maps (`AliceVision:P`, `AliceVision:CArr`, `AliceVision:iCamArr`,
+`AliceVision:downscale`), so that Meshroom can display it in 3D. These attributes are double matrices, which the OIIO
+Python bindings cannot write: the file is written with OpenEXR.
+
+The DCT solves the Poisson equation on the whole image: with a mask, or around objects that are not part of the
+surface (the calibration sphere), the gradient field is not integrable across their border, which bends the surface
+there. On analytic surfaces covering the whole image, the depth is exact up to 0.1 pixel (orthographic) or 1e-4 of
+relative error (perspective).
+
 ## Tests
 
 ```
-rez env python-3.11 pyhalide pyoiio pyonnxruntime aliceVision-develop pytest -- python -m pytest tests
+rez env python-3.11 pyhalide pyoiio pyonnxruntime OpenEXR aliceVision-develop pytest -- python -m pytest tests
 ```
 
 - `test_halidePipelines.py`: each Halide pipeline against a numpy reference on random data (odd widths to cover
@@ -131,9 +158,13 @@ rez env python-3.11 pyhalide pyoiio pyonnxruntime aliceVision-develop pytest -- 
   `aliceVision_lightingCalibration`, the perspective sphere model (geometry against rendered spheres, every method
   with and without `ellipticEstimation` on a 90° perspective dataset, pinhole intrinsics), and the full chain of Python
   nodes (detected spheres → lighting calibration → photometric stereo) against the ground truth lights and normals.
+- `test_normalIntegration.py`: DCT against the DCT matrix, orthographic and perspective integration of analytic
+  surfaces, orthographic integration of the ground truth normals against the ground truth heights, outputs and
+  metadata of the photometric stereo → normal integration chain (posed and unposed SfMData, downscale), and a run of
+  `aliceVision_normalIntegration` on the same input.
 - `test_meshroomNode.py`: node descriptors, resources, keyable `sphereShape` values and template consistency,
   skipped without Meshroom. To run it too:
-  `rez env meshroom-develop pyhalide pyoiio pyonnxruntime pytest -- python -m pytest tests`.
+  `rez env meshroom-develop pyhalide pyoiio pyonnxruntime OpenEXR pytest -- python -m pytest tests`.
 
 The tests comparing with AliceVision are skipped if the binaries are not available.
 
@@ -142,7 +173,7 @@ The tests comparing with AliceVision are skipped if the binaries are not availab
 The GitHub workflow (`.github/workflows/continuous-integration.yml`) runs flake8 (syntax errors and undefined names
 only), and the whole test suite in the AliceVision Docker image (`alicevision/alicevision`), which provides the
 AliceVision command line tools and the `pyalicevision` and OpenImageIO Python bindings. `ci/runTests.sh` installs
-Halide, ONNX Runtime and pytest in a virtual environment and uses a Meshroom checkout for the node tests. To run it
+Halide, ONNX Runtime, OpenEXR and pytest in a virtual environment and uses a Meshroom checkout for the node tests. To run it
 locally:
 
 ```
@@ -167,7 +198,7 @@ axes, measured on the rendered silhouettes. The spheres are shrunk if needed to 
 
 Each pose (`images/ps_A`, `images/ps_B`) is a Lambertian tilted plane with Gaussian bumps and a glossy white
 calibration sphere, rendered as `--lights` EXR images plus an ambient image. The dataset also contains a mask for pose A
-(`masks/A.png`), the ground truth normals, albedo and spheres (`groundTruth/`, the spheres as a shape file usable as
+(`masks/A.png`), the ground truth normals, albedo, heights and spheres (`groundTruth/`, the spheres as a shape file usable as
 `sphereFile`), `cameraInit.sfm`, `cameraPoses.sfm` (with an arbitrary rotation per pose, to test the world normals)
 and the ground truth `lights.json`.
 
@@ -230,3 +261,31 @@ visualizations (at most 1 level of difference). Differences:
   implemented here, with a closed form instead of an ellipse fitting. Unlike C++, it also supports the SH method.
 - Views with a sphere smaller than a pixel are skipped with a warning (C++ reads an empty patch).
 - The values are written as JSON numbers (the C++ node writes strings).
+
+### NormalIntegrationPy
+
+Same algorithm (gradients, divergence, boundary conditions and DCT solution, checked against the DCT matrix), with
+these fixes:
+
+- **Inputs**: the float camera normals (`<POSE_ID>_normals.exr`) and `<POSE_ID>_mask.png` are used. The C++ node
+  reads the 8-bit false color normals (`<POSE_ID>_normals.png`) and takes the non-black pixels as the mask.
+- **Perspective depth**: the perspective gradients are those of `-log(depth)`, so the depth is `exp(-z)`. The C++ node
+  computes `-exp(z)`, i.e. `-1/depth`: the relief is inverted.
+- **Reference depth**: the C++ node shifts the depth by its value at the image center, in place: the pixels processed
+  after the center are shifted by a different value (a jump in the depth map), and the whole map is NaN when the
+  center is outside of the mask. Here the median depth over the mask is used (10 focal lengths, as in C++), as an
+  offset (orthographic) or a scale factor (perspective).
+- **Distance**: the C++ conversion from depth to distance multiplies by `r²/f` instead of `r/f`
+  (`r² = (u-u0)² + (v-v0)² + f²`), including on the -1 values outside of the mask.
+- **Poses**: without poses in the SfMData, the C++ node only integrates the pose of the first view; here every pose
+  of the views is integrated. With poses, the C++ node crashes when a view has no landmark (it looks for landmarks,
+  whose result is unused).
+- **Metadata**: the C++ node writes the 3x4 projection matrix as a 4x4 one (reading past its end), under a garbled
+  storage data type key. Here `AliceVision:P` is the 4x4 projection matrix of the original image, with
+  `AliceVision:CArr`, `AliceVision:iCamArr` and `AliceVision:downscale`, as written by the depth map estimation.
+- **Intrinsics**: the principal point and `fy` of the pinhole intrinsics are used, and K is scaled to the normal map
+  size (the C++ node uses the full resolution focal with a principal point at the center of the normal map, wrong when
+  the photometric stereo was downscaled). Non-pinhole intrinsics are refused.
+- **Camera model**: the `perspective` parameter is exposed (always perspective in C++).
+- Pixels are integrated when their mask value is above 0.7 (the C++ node zeroes the gradients below 0.3 in
+  perspective, at 0 in orthographic, and outputs a depth above 0.7).
