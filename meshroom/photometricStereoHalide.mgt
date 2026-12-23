@@ -359,6 +359,46 @@
                 }
             }
         },
+        "NormalIntegrationPy": {
+            "1.0": {
+                "inputs": {
+                    "inputPath": {
+                        "type": "File",
+                        "value": ""
+                    },
+                    "sfmDataFile": {
+                        "type": "File",
+                        "value": ""
+                    },
+                    "perspective": {
+                        "type": "BoolParam",
+                        "value": true
+                    },
+                    "downscale": {
+                        "type": "IntParam",
+                        "value": 1
+                    },
+                    "verboseLevel": {
+                        "type": "ChoiceParam",
+                        "value": "info",
+                        "values": [
+                            "fatal",
+                            "error",
+                            "warning",
+                            "info",
+                            "debug",
+                            "trace"
+                        ]
+                    }
+                },
+                "outputs": {
+                    "depthMap": {
+                        "type": "File",
+                        "value": "{nodeCacheFolder}/<POSE_ID>_depthMap.exr"
+                    }
+                }
+            }
+        },
         "PhotometricStereoHalide": {
             "1.0": {
                 "inputs": {
@@ -507,7 +547,7 @@
             "nodeType": "CopyFiles",
             "version": "1.3",
             "position": [
-                800,
+                1000,
                 0
             ],
             "inputs": {
@@ -520,7 +560,8 @@
                     "{PhotometricStereoHalide_1.inputPath}",
                     "{PhotometricStereoHalide_1.outputSfmDataNormalPNG}",
                     "{PhotometricStereoHalide_1.normalsPNG}",
-                    "{PhotometricStereoHalide_1.pathToJSONLightFile}"
+                    "{PhotometricStereoHalide_1.pathToJSONLightFile}",
+                    "{NormalIntegrationPy_1.depthMap}"
                 ]
             }
         },
@@ -534,6 +575,18 @@
             "inputs": {
                 "inputPath": "{SphereDetectionPy_1.input}",
                 "inputDetection": "{SphereDetectionPy_1.output}"
+            }
+        },
+        "NormalIntegrationPy_1": {
+            "nodeType": "NormalIntegrationPy",
+            "version": "1.0",
+            "position": [
+                800,
+                0
+            ],
+            "inputs": {
+                "inputPath": "{PhotometricStereoHalide_1.outputPath}",
+                "sfmDataFile": "{PhotometricStereoHalide_1.inputPath}"
             }
         },
         "PhotometricStereoHalide_1": {

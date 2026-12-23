@@ -14,6 +14,7 @@ from typing import List, Optional
 
 import numpy as np
 import OpenImageIO as oiio
+from pyalicevision import camera as avcamera
 from pyalicevision import image as avimage
 from pyalicevision import sfmData as avsfmData
 from pyalicevision import sfmDataIO as avsfmDataIO
@@ -262,3 +263,38 @@ def writeOutputSfmData(sfmPath: str, outputFolder: str):
         partFlags = avsfmDataIO.VIEWS | avsfmDataIO.INTRINSICS | avsfmDataIO.EXTRINSICS
         if not avsfmDataIO.save(sfm, os.path.join(outputFolder, sfmName), partFlags):
             raise RuntimeError(f"Cannot write the SfMData file '{sfmName}'.")
+
+
+def getPinholeK(sfm, view):
+    """ Return the (3, 3) K matrix of the pinhole intrinsic of a view (in pixels of the original image) and its width. """
+    intrinsic = sfm.getIntrinsics()[view.getIntrinsicId()]
+    if intrinsic.getTypeStr() != "pinhole":
+        raise RuntimeError(f"Unsupported intrinsic type '{intrinsic.getTypeStr()}': only pinhole cameras are supported.")
+    pinhole = avcamera.Pinhole.cast(intrinsic)
+    return np.array(pinhole.K(), dtype=np.float64), pinhole.w()
+
+
+def getPose(sfm, view):
+    """ Return the (world to camera rotation, camera center) of a view, or None if its pose is not defined. """
+    if not sfm.existsPose(view):
+        return None
+    # getPose() returns a copy and rotation() a view on its memory: keep the pose alive while copying it
+    pose = sfm.getPose(view)
+    transform = pose.getTransform()
+    return np.array(transform.rotation(), dtype=np.float64), np.array(transform.center(), dtype=np.float64).reshape(3)
+
+
+def writeDepthMap(path: str, depth: np.ndarray, metadata: dict):
+    """
+    Write a (H, W) float32 depth map as a single channel ("Y") float EXR, with metadata (ints, strings and float64
+    numpy arrays: 3-vectors, 3x3 and 4x4 matrices). Written with OpenEXR, as the OIIO Python bindings cannot write
+    the double attributes expected by AliceVision.
+    """
+    # Imported here: only the normal integration needs it
+    import OpenEXR
+
+    header = {"compression": OpenEXR.ZIP_COMPRESSION, "type": OpenEXR.scanlineimage,
+              "AliceVision:storageDataType": "float"}
+    header.update(metadata)
+    with OpenEXR.File(header, {"Y": np.ascontiguousarray(depth, dtype=np.float32)}) as exrFile:
+        exrFile.write(path)
