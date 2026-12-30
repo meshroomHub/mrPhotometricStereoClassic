@@ -61,8 +61,8 @@ jobs:
       - name: Pull the AliceVision image
         run: docker pull --quiet "$ALICEVISION_IMAGE"
 
-      # The sphere detection model is not public: the detection tests are skipped unless the repository variable
-      # SPHERE_DETECTION_MODEL_URL gives a URL to download it from
+      # The sphere detection tests are skipped unless the repository variable
+      # SPHERE_DETECTION_MODEL_URL gives a URL to download the model from
       - name: Download the sphere detection model
         if: vars.SPHERE_DETECTION_MODEL_URL != ''
         env:

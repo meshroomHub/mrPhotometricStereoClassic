@@ -45,6 +45,13 @@ root is added to the `PYTHONPATH` of the execution environment, which makes `pho
 - **Manual spheres**: from the keyable `sphereShape` circle (set per view in the 2D viewer) or from a shape file
   (`sphereFile`), optionally completed with the last known sphere for the views without one (`fillMissingSpheres`).
 
+**Model**: the automatic detection requires the network `sphereDetection_Mask-RCNN.onnx`, which can be downloaded from
+[gitlab.com/alicevision/SphereDetectionModel](https://gitlab.com/alicevision/SphereDetectionModel). Set
+`ALICEVISION_SPHERE_DETECTION_MODEL` to the path of the file, or set it in the `modelPath` attribute of the node. It is
+not needed for manual spheres. The model comes from the paper
+[Neural detection of spheres in images for lighting calibration](https://hal.science/hal-04160733) (Laurent Fainsin,
+Jean Mélou, Lilian Calvet, Axel Carlier, Jean-Denis Durou, QCAV 2023).
+
 The output is the same shape file as AliceVision (`detection.json`), with JSON numbers instead of strings.
 
 **GPU**: `useGpu` is off by default. The CUDA provider of the `pyonnxruntime-1.30.0` rez package fails to load
@@ -149,8 +156,8 @@ locally:
 docker run --rm -v "$PWD:/workspace" -w /workspace alicevision/alicevision:2026.10.23-rocky9-cuda12.8.0 bash ci/runTests.sh
 ```
 
-The sphere detection model is not public: the tests needing it are skipped, unless the repository variable
-`SPHERE_DETECTION_MODEL_URL` gives a URL to download it from.
+The tests needing the sphere detection model (see [SphereDetectionPy](#spheredetectionpy)) are skipped, unless the
+repository variable `SPHERE_DETECTION_MODEL_URL` gives a URL to download it from.
 
 ### Synthetic dataset
 
