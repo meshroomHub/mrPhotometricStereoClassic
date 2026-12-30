@@ -1,12 +1,17 @@
 {
     "header": {
-        "releaseVersion": "2026.1.0+develop",
+        "releaseVersion": "2027.1.0+develop",
         "fileVersion": "2.2",
-        "template": true
+        "template": true,
+        "templateInfo": {
+            "label": "Photometric Stereo",
+            "category": "Photometric Stereo",
+            "icon": "light_mode"
+        }
     },
     "nodeDescriptions": {
         "CameraInit": {
-            "12.1": {
+            "13.0": {
                 "inputs": {
                     "viewpoints": {
                         "type": "ListAttribute",
@@ -55,9 +60,9 @@
                                     "type": "IntParam",
                                     "value": -1
                                 },
-                                "initialFocalLength": {
-                                    "type": "FloatParam",
-                                    "value": -1.0
+                                "useFocalLengthPrior": {
+                                    "type": "BoolParam",
+                                    "value": false
                                 },
                                 "focalLength": {
                                     "type": "FloatParam",
@@ -496,7 +501,7 @@
     "graph": {
         "CameraInit_1": {
             "nodeType": "CameraInit",
-            "version": "12.1",
+            "version": "13.0",
             "position": [
                 0,
                 0
