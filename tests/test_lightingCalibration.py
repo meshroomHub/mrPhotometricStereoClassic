@@ -15,8 +15,8 @@ from pyalicevision import image as avimage
 from conftest import angularError, lightErrors, readImage, readLights
 from makeSyntheticDataset import SPHERE_ALBEDO, perspectiveSphere, runCommand
 
-from photometricStereoHalide import dataIO
-from photometricStereoHalide import lightingCalibration as lc
+from photometricStereo import dataIO
+from photometricStereo import lightingCalibration as lc
 
 
 @pytest.fixture(scope="module")

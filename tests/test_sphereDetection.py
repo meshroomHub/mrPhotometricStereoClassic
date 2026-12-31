@@ -13,7 +13,7 @@ from pyalicevision import sfmDataIO
 from conftest import MODEL
 from makeSyntheticDataset import runCommand
 
-from photometricStereoHalide import dataIO, sphereDetection
+from photometricStereo import dataIO, sphereDetection
 
 def observations(path):
     with open(path) as f:

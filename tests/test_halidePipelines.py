@@ -6,7 +6,7 @@ Widths are not multiples of the vector size, to test the vectorization tails (in
 import numpy as np
 import pytest
 
-from photometricStereoHalide import halidePipelines as hp
+from photometricStereo import halidePipelines as hp
 
 HEIGHT, WIDTH = 7, 37
 

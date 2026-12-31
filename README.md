@@ -4,20 +4,20 @@ Meshroom plugin providing Python implementations of AliceVision photometric ster
 outputs, so they are drop-in replacements in the photometric stereo pipeline
 (`CameraInit → SphereDetection → LightingCalibration → PhotometricStereo`):
 
-- **SphereDetectionPy**: detection of the calibration spheres, running the AliceVision detection network with
+- **SphereDetection**: detection of the calibration spheres, running the AliceVision detection network with
   [ONNX Runtime](https://onnxruntime.ai), or manually defined spheres.
-- **LightingCalibrationPy**: light directions and intensities from the calibration spheres (numpy), reading only the
+- **LightingCalibration**: light directions and intensities from the calibration spheres (numpy), reading only the
   area of the spheres from the images.
-- **PhotometricStereoHalide**: normal and albedo maps, with the per-pixel computations in [Halide](https://halide-lang.org).
+- **PhotometricStereo**: normal and albedo maps, with the per-pixel computations in [Halide](https://halide-lang.org).
 
-The `photometricStereoHalide` pipeline template uses the 3 Python nodes.
+The `photometricStereo` pipeline template uses the 3 Python nodes.
 
 ## Requirements
 
 - AliceVision with its Python bindings (`pyalicevision` and `OpenImageIO`), which are not installed with the plugin.
 - Python 3.11 or 3.12.
 - The Python packages listed in [pyproject.toml](pyproject.toml).
-- For the automatic sphere detection only: the detection network (see [SphereDetectionPy](#spheredetectionpy)).
+- For the automatic sphere detection only: the detection network (see [SphereDetection](#spheredetection)).
 - Optional, to run the automatic sphere detection on GPU: an NVIDIA GPU with a driver supporting CUDA 13 (580 or newer).
 
 ## Installation
@@ -38,7 +38,7 @@ and follow these steps:
    ```
 
 2. To use the automatic sphere detection, download the network in the `models` folder of the plugin (see
-   [SphereDetectionPy](#spheredetectionpy)).
+   [SphereDetection](#spheredetection)).
 
 3. Add the plugin to Meshroom's plugin paths before starting it:
 
@@ -52,11 +52,11 @@ and follow these steps:
 ```
 repo/
 ├── meshroom/
-│   ├── photometricStereo/PhotometricStereoHalide.py   # Meshroom nodes
-│   ├── photometricStereo/SphereDetectionPy.py
-│   ├── photometricStereo/LightingCalibrationPy.py
-│   └── photometricStereoHalide.mgt                    # Pipeline template using the Python nodes
-├── photometricStereoHalide/                           # Implementation (importable from the plugin root)
+│   ├── photometricStereo/PhotometricStereo.py         # Meshroom nodes
+│   ├── photometricStereo/SphereDetection.py
+│   ├── photometricStereo/LightingCalibration.py
+│   └── photometricStereo.mgt                          # Pipeline template using the Python nodes
+├── photometricStereo/                                 # Implementation (importable from the plugin root)
 │   ├── halidePipelines.py                             # Halide pipelines (per-pixel computations)
 │   ├── photometricStereo.py                           # Per-pose orchestration
 │   ├── sphereDetection.py                             # Calibration sphere detection (ONNX Runtime)
@@ -68,9 +68,9 @@ repo/
 ```
 
 Meshroom adds the plugin root to the `PYTHONPATH` of the nodes' execution environment, which makes
-`photometricStereoHalide` importable.
+`photometricStereo` importable.
 
-## SphereDetectionPy
+## SphereDetection
 
 - **Automatic detection** (`autoDetect`): each image (except the ambient ones) is read in sRGB like AliceVision and
   given to the Mask R-CNN network (`ALICEVISION_SPHERE_DETECTION_MODEL`). The best box with a score above `minScore`
@@ -101,7 +101,7 @@ the detection falls back to the CPU and the node logs a warning. There is no GPU
 At 320x240, the detection takes ~0.06s per image on an RTX A4000 Laptop GPU (plus ~0.7s for the first image), and ~0.8s
 to 1s on CPU, like the C++ node.
 
-## LightingCalibrationPy
+## LightingCalibration
 
 One light per image with a sphere (ambient images excluded), written in the same JSON file as AliceVision
 (`lights.json`, lights identified by `viewId`, or by `lightId` with `saveAsModel`):
@@ -141,7 +141,7 @@ a sphere lit by each estimated light, like AliceVision (images with the same fil
 
 On 16 images of 2000x1500: 0.6 to 0.8s against 1.0 to 1.2s for the C++ node, half of it being image reading.
 
-## PhotometricStereoHalide
+## PhotometricStereo
 
 For each pose (group of views sharing the same pose id, i.e. images in the same `ps_*` folder):
 
@@ -198,7 +198,7 @@ locally:
 docker run --rm -v "$PWD:/workspace" -w /workspace alicevision/alicevision:2026.10.23-rocky9-cuda12.8.0 bash ci/runTests.sh
 ```
 
-The tests needing the sphere detection model (see [SphereDetectionPy](#spheredetectionpy)) are skipped, unless the
+The tests needing the sphere detection model (see [SphereDetection](#spheredetection)) are skipped, unless the
 repository variable `SPHERE_DETECTION_MODEL_URL` gives a URL to download it from.
 
 ### Synthetic dataset
@@ -228,7 +228,7 @@ specular highlight of the sphere slightly biases the Lambertian fits).
 
 ## Differences with the AliceVision C++ nodes
 
-### SphereDetectionPy
+### SphereDetection
 
 Checked on the synthetic dataset: the automatic detections match the C++ ones (max difference 2e-5 on the centers,
 radii and scores), as well as the manual and sphere file modes. Differences:
@@ -239,7 +239,7 @@ radii and scores), as well as the manual and sphere file modes. Differences:
   (lexicographic order of the view id strings in C++).
 - The circles of the views whose radius is not set (default -1) are ignored.
 
-### PhotometricStereoHalide
+### PhotometricStereo
 
 Checked on the synthetic dataset: camera normals and albedo match to float32 rounding (max difference < 5e-7), the
 PNGs differ by at most 1 level on a few pixels, and the output SfMData files are identical, in default,
@@ -260,7 +260,7 @@ mask + ambient removal and downscale modes. The differences come from fixes:
 - `maskPath` can be a mask file, as stated in the node description (the C++ node only supports a folder).
 - The unused `SHOrder` parameter is not exposed: like in C++, the lighting is always reduced to directional.
 
-### LightingCalibrationPy
+### LightingCalibration
 
 Checked on the synthetic datasets (320x240 with detected spheres, 2000x1500 with the ground truth spheres):
 `brightestPoint` gives the same lights as the C++ node (max difference 2e-7), in the same order, and the same

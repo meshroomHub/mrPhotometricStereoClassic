@@ -16,12 +16,12 @@ from meshroom.core import desc, pluginManager  # noqa: E402
 from meshroom.core.graph import Graph  # noqa: E402
 from meshroom.core.plugins.base import NodeDescProvider  # noqa: E402
 
-from photometricStereoHalide import sphereDetection  # noqa: E402
+from photometricStereo import sphereDetection  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NODES_FOLDER = os.path.join(REPO, "meshroom", "photometricStereo")
-TEMPLATE_FILE = os.path.join(REPO, "meshroom", "photometricStereoHalide.mgt")
-NODE_TYPES = ["PhotometricStereoHalide", "SphereDetectionPy", "LightingCalibrationPy"]
+TEMPLATE_FILE = os.path.join(REPO, "meshroom", "photometricStereo.mgt")
+NODE_TYPES = ["PhotometricStereo", "SphereDetection", "LightingCalibration"]
 
 
 @pytest.fixture(scope="module")
@@ -47,7 +47,7 @@ def nodeDescs():
 
 
 def test_photometricStereoDescriptor(nodeDescs):
-    nodeDesc = nodeDescs["PhotometricStereoHalide"]
+    nodeDesc = nodeDescs["PhotometricStereo"]
     assert issubclass(nodeDesc, desc.Node)
     inputs = {a.name for a in nodeDesc.inputs}
     outputs = {a.name for a in nodeDesc.outputs}
@@ -57,7 +57,7 @@ def test_photometricStereoDescriptor(nodeDescs):
 
 
 def test_sphereDetectionDescriptor(nodeDescs):
-    nodeDesc = nodeDescs["SphereDetectionPy"]
+    nodeDesc = nodeDescs["SphereDetection"]
     assert issubclass(nodeDesc, desc.Node)
     inputs = {a.name for a in nodeDesc.inputs}
     assert {"input", "modelPath", "autoDetect", "sphereShape", "sphereFile", "fillMissingSpheres", "minScore"} <= inputs
@@ -66,7 +66,7 @@ def test_sphereDetectionDescriptor(nodeDescs):
 
 def test_sphereDetectionResources(nodeDescs):
     """ A GPU is only requested for the automatic detection on GPU. """
-    node = Graph("test").addNewNode("SphereDetectionPy")
+    node = Graph("test").addNewNode("SphereDetection")
     assert node.gpu == desc.Level.NONE
     node.autoDetect.value = True
     assert node.gpu == desc.Level.NORMAL
@@ -76,7 +76,7 @@ def test_sphereDetectionResources(nodeDescs):
 
 def test_sphereShapeKeyableValues(nodeDescs, dataset, tmp_path):
     """ Manual mode from the keyable "sphereShape" attribute, as set in the 2D viewer. """
-    node = Graph("test").addNewNode("SphereDetectionPy", input=dataset.sfmPath)
+    node = Graph("test").addNewNode("SphereDetection", input=dataset.sfmPath)
     with open(dataset.spheresPath) as f:
         groundTruth = json.load(f)["shapes"][0]["observations"]
     viewIds = sorted(groundTruth, key=int)[:3]
@@ -99,8 +99,6 @@ def test_template(nodeDescs):
         template = json.load(f)
     graph = template["graph"]
     nodeNames = {node["nodeType"]: name for name, node in graph.items()}
-    # The upstream C++ nodes are replaced by the Python ones
-    assert not {"PhotometricStereo", "SphereDetection", "LightingCalibration"} & set(nodeNames)
 
     for nodeType, nodeDesc in nodeDescs.items():
         nodeName = nodeNames[nodeType]
@@ -119,7 +117,7 @@ def test_template(nodeDescs):
 
 
 def test_lightingCalibrationDescriptor(nodeDescs):
-    nodeDesc = nodeDescs["LightingCalibrationPy"]
+    nodeDesc = nodeDescs["LightingCalibration"]
     assert issubclass(nodeDesc, desc.Node)
     assert {a.name for a in nodeDesc.inputs} >= {"inputPath", "inputDetection", "saveAsModel", "ellipticEstimation", "method"}
     assert {a.name for a in nodeDesc.outputs} == {"outputFile", "lightingEstimationVisualization"}
