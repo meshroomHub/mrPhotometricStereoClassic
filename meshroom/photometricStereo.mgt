@@ -311,7 +311,7 @@
                 "outputs": {}
             }
         },
-        "LightingCalibrationPy": {
+        "LightingCalibration": {
             "1.0": {
                 "inputs": {
                     "inputPath": {
@@ -364,7 +364,7 @@
                 }
             }
         },
-        "PhotometricStereoHalide": {
+        "PhotometricStereo": {
             "1.0": {
                 "inputs": {
                     "inputPath": {
@@ -440,7 +440,7 @@
                 }
             }
         },
-        "SphereDetectionPy": {
+        "SphereDetection": {
             "1.0": {
                 "inputs": {
                     "input": {
@@ -517,44 +517,44 @@
             ],
             "inputs": {
                 "inputFiles": [
-                    "{PhotometricStereoHalide_1.outputSfmDataNormal}",
-                    "{PhotometricStereoHalide_1.normals}",
-                    "{PhotometricStereoHalide_1.normalsWorld}",
-                    "{PhotometricStereoHalide_1.albedo}",
-                    "{PhotometricStereoHalide_1.outputSfmDataAlbedo}",
-                    "{PhotometricStereoHalide_1.inputPath}",
-                    "{PhotometricStereoHalide_1.outputSfmDataNormalPNG}",
-                    "{PhotometricStereoHalide_1.normalsPNG}",
-                    "{PhotometricStereoHalide_1.pathToJSONLightFile}"
+                    "{PhotometricStereo_1.outputSfmDataNormal}",
+                    "{PhotometricStereo_1.normals}",
+                    "{PhotometricStereo_1.normalsWorld}",
+                    "{PhotometricStereo_1.albedo}",
+                    "{PhotometricStereo_1.outputSfmDataAlbedo}",
+                    "{PhotometricStereo_1.inputPath}",
+                    "{PhotometricStereo_1.outputSfmDataNormalPNG}",
+                    "{PhotometricStereo_1.normalsPNG}",
+                    "{PhotometricStereo_1.pathToJSONLightFile}"
                 ]
             }
         },
-        "LightingCalibrationPy_1": {
-            "nodeType": "LightingCalibrationPy",
+        "LightingCalibration_1": {
+            "nodeType": "LightingCalibration",
             "version": "1.0",
             "position": [
                 400,
                 0
             ],
             "inputs": {
-                "inputPath": "{SphereDetectionPy_1.input}",
-                "inputDetection": "{SphereDetectionPy_1.output}"
+                "inputPath": "{SphereDetection_1.input}",
+                "inputDetection": "{SphereDetection_1.output}"
             }
         },
-        "PhotometricStereoHalide_1": {
-            "nodeType": "PhotometricStereoHalide",
+        "PhotometricStereo_1": {
+            "nodeType": "PhotometricStereo",
             "version": "1.0",
             "position": [
                 600,
                 0
             ],
             "inputs": {
-                "inputPath": "{LightingCalibrationPy_1.inputPath}",
-                "pathToJSONLightFile": "{LightingCalibrationPy_1.outputFile}"
+                "inputPath": "{LightingCalibration_1.inputPath}",
+                "pathToJSONLightFile": "{LightingCalibration_1.outputFile}"
             }
         },
-        "SphereDetectionPy_1": {
-            "nodeType": "SphereDetectionPy",
+        "SphereDetection_1": {
+            "nodeType": "SphereDetection",
             "version": "1.0",
             "position": [
                 200,

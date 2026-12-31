@@ -6,7 +6,7 @@ from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
 
 
-class LightingCalibrationPy(desc.Node):
+class LightingCalibration(desc.Node):
     """
 Evaluate the lighting in a scene using spheres placed in the scene.
 Can also be used to calibrate a lighting dome (RTI type).
@@ -80,7 +80,7 @@ Python implementation of the AliceVision LightingCalibration node (same inputs a
 
     def processChunk(self, chunk):
         # Imported here: these dependencies are only available in the node's execution environment
-        from photometricStereoHalide.lightingCalibration import lightingCalibration
+        from photometricStereo.lightingCalibration import lightingCalibration
 
         try:
             chunk.logManager.start(chunk.node.verboseLevel.value)

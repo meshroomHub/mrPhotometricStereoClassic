@@ -4,7 +4,7 @@ from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
 
 
-class SphereDetectionPy(desc.Node):
+class SphereDetection(desc.Node):
     """
 Detect spheres in pictures. These spheres will be used for lighting calibration.
 Spheres can be automatically detected or manually defined in the interface.
@@ -101,7 +101,7 @@ network with ONNX Runtime, on GPU if available.
 
     def processChunk(self, chunk):
         # Imported here: these dependencies are only available in the node's execution environment
-        from photometricStereoHalide import sphereDetection
+        from photometricStereo import sphereDetection
 
         try:
             chunk.logManager.start(chunk.node.verboseLevel.value)

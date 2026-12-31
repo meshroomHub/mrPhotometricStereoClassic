@@ -4,7 +4,7 @@ from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
 
 
-class PhotometricStereoHalide(desc.Node):
+class PhotometricStereo(desc.Node):
     """
 Reconstruction using Photometric Stereo, implemented in Python with Halide.
 A normal map is evaluated from several photographs taken from the same point of view, but under different lighting conditions.
@@ -134,7 +134,7 @@ streamed one at a time in the default (non-robust) mode, so the memory usage doe
 
     def processChunk(self, chunk):
         # Imported here: these dependencies are only available in the node's execution environment
-        from photometricStereoHalide.photometricStereo import photometricStereo, PhotometricStereoParameters
+        from photometricStereo.photometricStereo import photometricStereo, PhotometricStereoParameters
 
         try:
             chunk.logManager.start(chunk.node.verboseLevel.value)
