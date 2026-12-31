@@ -1803,7 +1803,7 @@
                     },
                     "useGpu": {
                         "type": "BoolParam",
-                        "value": false
+                        "value": true
                     },
                     "verboseLevel": {
                         "type": "ChoiceParam",

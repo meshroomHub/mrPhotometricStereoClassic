@@ -74,8 +74,8 @@ network with ONNX Runtime, on GPU if available.
             name="useGpu",
             label="Use GPU",
             description="Run the detection network on GPU if available.\n"
-                        "Off by default: the CUDA provider of the pyonnxruntime-1.30.0 package fails to load.",
-            value=False,
+                        "It requires an NVIDIA GPU with a driver supporting CUDA 13. Otherwise, the detection runs on CPU.",
+            value=True,
             invalidate=False,
             enabled=lambda node: node.autoDetect.value,
             advanced=True,
