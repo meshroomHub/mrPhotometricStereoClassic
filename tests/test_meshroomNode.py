@@ -69,9 +69,9 @@ def test_sphereDetectionResources(nodeDescs):
     node = Graph("test").addNewNode("SphereDetectionPy")
     assert node.gpu == desc.Level.NONE
     node.autoDetect.value = True
-    assert node.gpu == desc.Level.NONE
-    node.useGpu.value = True
     assert node.gpu == desc.Level.NORMAL
+    node.useGpu.value = False
+    assert node.gpu == desc.Level.NONE
 
 
 def test_sphereShapeKeyableValues(nodeDescs, dataset, tmp_path):
