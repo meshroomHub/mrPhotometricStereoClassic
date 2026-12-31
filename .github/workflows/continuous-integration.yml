@@ -16,7 +16,7 @@ on:
 
 env:
   # AliceVision image providing the command line tools and the Python bindings (see ci/runTests.sh)
-  ALICEVISION_IMAGE: alicevision/alicevision:2026.10.23-rocky9-cuda12.8.0
+  ALICEVISION_IMAGE: alicevision/alicevision:3.4.0-rocky9-cuda12.8.0
   MESHROOM_REF: develop
 
 jobs:
