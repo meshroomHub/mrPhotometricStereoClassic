@@ -21,7 +21,7 @@ from photometricStereoHalide import sphereDetection  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NODES_FOLDER = os.path.join(REPO, "meshroom", "photometricStereo")
 TEMPLATE_FILE = os.path.join(REPO, "meshroom", "photometricStereoHalide.mgt")
-NODE_TYPES = ["PhotometricStereoHalide", "SphereDetectionPy", "LightingCalibrationPy"]
+NODE_TYPES = ["PhotometricStereoHalide", "SphereDetectionPy", "LightingCalibrationPy", "NormalIntegrationPy"]
 
 
 @pytest.fixture(scope="module")
@@ -100,7 +100,7 @@ def test_template(nodeDescs):
     graph = template["graph"]
     nodeNames = {node["nodeType"]: name for name, node in graph.items()}
     # The upstream C++ nodes are replaced by the Python ones
-    assert not {"PhotometricStereo", "SphereDetection", "LightingCalibration"} & set(nodeNames)
+    assert not {"PhotometricStereo", "SphereDetection", "LightingCalibration", "NormalIntegration"} & set(nodeNames)
 
     for nodeType, nodeDesc in nodeDescs.items():
         nodeName = nodeNames[nodeType]
@@ -125,3 +125,11 @@ def test_lightingCalibrationDescriptor(nodeDescs):
     assert {a.name for a in nodeDesc.outputs} == {"outputFile", "lightingEstimationVisualization"}
     method = next(a for a in nodeDesc.inputs if a.name == "method")
     assert method.values == ["brightestPoint", "whiteSphere", "SH"]
+
+
+def test_normalIntegrationDescriptor(nodeDescs):
+    nodeDesc = nodeDescs["NormalIntegrationPy"]
+    assert issubclass(nodeDesc, desc.Node)
+    # Same inputs and outputs as the AliceVision node, plus the camera model
+    assert {a.name for a in nodeDesc.inputs} == {"inputPath", "sfmDataFile", "downscale", "perspective", "verboseLevel"}
+    assert {a.name for a in nodeDesc.outputs} == {"depthMap"}

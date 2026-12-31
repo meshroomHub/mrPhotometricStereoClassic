@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run the test suite in the AliceVision Docker image (alicevision/alicevision), which provides the AliceVision
 # command line tools, the pyalicevision and OpenImageIO Python bindings (built for Python 3.11 and NumPy 1.26) and a
-# Python 3.11 runtime. Halide, ONNX Runtime and pytest are installed in a virtual environment, and Meshroom is cloned
+# Python 3.11 runtime. Halide, ONNX Runtime, OpenEXR and pytest are installed in a virtual environment, and Meshroom is cloned
 # for the node tests (unless MESHROOM_ROOT is given).
 #
 # Usage, from the repository root:
@@ -20,7 +20,7 @@ WORK=$(mktemp -d)
 # Same NumPy as the one used to build the AliceVision bindings
 /opt/python/bin/python3.11 -m venv "${WORK}/venv"
 "${WORK}/venv/bin/python" -m pip install --quiet --upgrade pip
-"${WORK}/venv/bin/python" -m pip install --quiet "numpy==1.26.4" "halide==21.0.0" "onnxruntime==1.30.0" pytest psutil pyseq
+"${WORK}/venv/bin/python" -m pip install --quiet "numpy==1.26.4" "halide==21.0.0" "onnxruntime==1.30.0" "OpenEXR==3.5.5" pytest psutil pyseq
 
 if [ -z "${MESHROOM_ROOT:-}" ]; then
     MESHROOM_ROOT="${WORK}/meshroom"
@@ -32,5 +32,5 @@ export PYTHONPATH="${AV_BUNDLE}/lib/python:${AV_BUNDLE}/lib/python3.11/site-pack
 export ALICEVISION_ROOT="${AV_BUNDLE}"
 export ALICEVISION_SENSOR_DB="${AV_BUNDLE}/share/aliceVision/cameraSensors.db"
 
-"${WORK}/venv/bin/python" -c "import halide, onnxruntime, OpenImageIO, pyalicevision, meshroom.core"
+"${WORK}/venv/bin/python" -c "import halide, onnxruntime, OpenEXR, OpenImageIO, pyalicevision, meshroom.core"
 "${WORK}/venv/bin/python" -m pytest tests -p no:cacheprovider -rs "$@"
