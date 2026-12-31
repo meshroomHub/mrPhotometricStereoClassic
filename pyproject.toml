@@ -2,8 +2,38 @@
 name = "mrPhotometricStereo"
 version = "0.1.0"
 description = "Photometric stereo implemented in Python with Halide: normal and albedo maps from images lit by known directional lights."
+readme = "README.md"
+authors = [{ name = "Meshroom Team" }]
 license = "MPL-2.0"
-dependencies = ["numpy", "halide", "OpenImageIO", "pyalicevision"]
+# onnxruntime 1.30 requires Python >= 3.11, NumPy 1.x has no wheels after Python 3.12.
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "halide==21.0.0",  # Halide 22 requires Python >= 3.12, Meshroom is released with Python 3.11.
+    "numpy>=1.26,<2",  # pyalicevision is built against NumPy 1.x.
+    # The extras install the CUDA 13 and cuDNN libraries. There is no GPU version for macOS.
+    "onnxruntime-gpu[cuda,cudnn]==1.30.0; sys_platform != 'darwin'",
+    "onnxruntime==1.30.0; sys_platform == 'darwin'",
+    "OpenImageIO",
+    "psutil",
+]
+
+[tool.uv]
+package = false
+# A second copy of OpenImageIO would conflict with the one AliceVision loads in the same process.
+exclude-dependencies = ["OpenImageIO"]
 
 [tool.meshroom]
-requirements = "AliceVision Python bindings (pyalicevision), Halide Python bindings, OpenImageIO Python bindings"
+publisher = "meshroomHub"
+requirements = "AliceVision with its Python bindings (pyalicevision and OpenImageIO). Optional, for the sphere detection on GPU: NVIDIA GPU with a driver supporting CUDA 13 (>= 580)."
+env = [
+    { key = "ALICEVISION_SPHERE_DETECTION_MODEL", type = "path", value = "models/sphereDetection_Mask-RCNN.onnx" },
+]
+
+# Model of https://gitlab.com/alicevision/SphereDetectionModel (MPL-2.0), pinned on a commit.
+[[tool.meshroom.assets]]
+name = "SphereDetection_Mask-RCNN"
+category = "Weights"
+path = "models/sphereDetection_Mask-RCNN.onnx"
+url = "https://gitlab.com/alicevision/SphereDetectionModel/-/raw/3b8f918c9ca762e777304bbcafba00c43fe12f15/sphereDetection_Mask-RCNN.onnx"
+sha256 = "a260fd264d54f1531f6c2a78f87ed2fc1b18b62d112a9f2bab16d6298bebc32f"
+sizeMB = 177

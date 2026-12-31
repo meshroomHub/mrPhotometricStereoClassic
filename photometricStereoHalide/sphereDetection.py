@@ -13,6 +13,9 @@ import shutil
 from typing import Dict, Optional
 
 import numpy as np
+# ONNX Runtime must be imported before OpenImageIO (pyalicevision, dataIO): on Windows, OpenImageIO searches its DLLs on
+# PATH, and may load an outdated C++ runtime (msvcp140.dll) with which ONNX Runtime crashes
+import onnxruntime as ort
 from pyalicevision import image as avimage
 
 from . import dataIO
@@ -51,14 +54,15 @@ def readImageForDetection(path: str) -> np.ndarray:
 
 def createSession(modelPath: str, useGpu: bool, logger=logging.getLogger(__name__)):
     """ Create the ONNX Runtime session, on GPU if requested and available. """
-    import onnxruntime as ort
-
     modelPath = os.path.expandvars(modelPath)
     if not os.path.isfile(modelPath):
         raise FileNotFoundError(f"The sphere detection model '{modelPath}' does not exist.")
     providers = ["CPUExecutionProvider"]
-    if useGpu and "CUDAExecutionProvider" in ort.get_available_providers():
-        providers.insert(0, "CUDAExecutionProvider")
+    if useGpu:
+        # Load the CUDA libraries installed as Python packages, which ONNX Runtime does not find by itself
+        ort.preload_dlls()
+        if "CUDAExecutionProvider" in ort.get_available_providers():
+            providers.insert(0, "CUDAExecutionProvider")
     session = ort.InferenceSession(modelPath, providers=providers)
     logger.info(f"Sphere detection model: {modelPath} ({', '.join(session.get_providers())})")
     if useGpu and "CUDAExecutionProvider" not in session.get_providers():

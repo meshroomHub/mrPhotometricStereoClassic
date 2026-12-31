@@ -12,6 +12,41 @@ outputs, so they are drop-in replacements in the photometric stereo pipeline
 
 The `photometricStereoHalide` pipeline template uses the 3 Python nodes.
 
+## Requirements
+
+- AliceVision with its Python bindings (`pyalicevision` and `OpenImageIO`), which are not installed with the plugin.
+- Python 3.11 or 3.12.
+- The Python packages listed in [pyproject.toml](pyproject.toml).
+- For the automatic sphere detection only: the detection network (see [SphereDetectionPy](#spheredetectionpy)).
+- Optional, to run the automatic sphere detection on GPU: an NVIDIA GPU with a driver supporting CUDA 13 (580 or newer).
+
+## Installation
+
+The recommended way to install the plugin is Meshroom's **Plugin Manager**, which downloads it, installs its Python
+dependencies (about 2 GB, mostly the CUDA libraries) and downloads the sphere detection network (about 176 MB).
+
+### Manual installation
+
+If the Plugin Manager does not work for you, or if you prefer to manage the installation yourself, clone this repository
+and follow these steps:
+
+1. From the root of the plugin, install the dependencies in a `venv` folder with [uv](https://docs.astral.sh/uv/), using
+   the same Python version as Meshroom:
+
+   ```
+   UV_PROJECT_ENVIRONMENT=venv uv sync --no-install-project --python <version>
+   ```
+
+2. To use the automatic sphere detection, download the network in the `models` folder of the plugin (see
+   [SphereDetectionPy](#spheredetectionpy)).
+
+3. Add the plugin to Meshroom's plugin paths before starting it:
+
+   ```
+   export MESHROOM_PLUGINS_PATH=/path/to/mrPhotometricStereoClassic:$MESHROOM_PLUGINS_PATH
+   ```
+
+
 ## Layout
 
 ```
@@ -29,12 +64,11 @@ repo/
 │   └── dataIO.py                                      # SfMData, light files, image read/write (pyalicevision)
 ├── tests/
 ├── ci/runTests.sh                                     # Test script run by the GitHub workflow (.github/)
-└── pyproject.toml
+└── pyproject.toml                                     # Plugin metadata, Python dependencies and sphere detection model
 ```
 
-The plugin is a rez plugin: `../package.py` registers it in `MESHROOM_REZ_PLUGINS` and defines the nodes' execution
-environment in `MRPHOTOMETRICSTEREO_SUBREQUIRES` (`aliceVision`, `pyoiio`, `pyhalide`, `pyonnxruntime`). The plugin
-root is added to the `PYTHONPATH` of the execution environment, which makes `photometricStereoHalide` importable.
+Meshroom adds the plugin root to the `PYTHONPATH` of the nodes' execution environment, which makes
+`photometricStereoHalide` importable.
 
 ## SphereDetectionPy
 
@@ -45,19 +79,27 @@ root is added to the `PYTHONPATH` of the execution environment, which makes `pho
 - **Manual spheres**: from the keyable `sphereShape` circle (set per view in the 2D viewer) or from a shape file
   (`sphereFile`), optionally completed with the last known sphere for the views without one (`fillMissingSpheres`).
 
-**Model**: the automatic detection requires the network `sphereDetection_Mask-RCNN.onnx`, which can be downloaded from
-[gitlab.com/alicevision/SphereDetectionModel](https://gitlab.com/alicevision/SphereDetectionModel). Set
-`ALICEVISION_SPHERE_DETECTION_MODEL` to the path of the file, or set it in the `modelPath` attribute of the node. It is
-not needed for manual spheres. The model comes from the paper
+**Model**: the automatic detection requires the network `sphereDetection_Mask-RCNN.onnx`. It is not needed for manual
+spheres. The Plugin Manager downloads it in the `models` folder of the plugin, where it is used by default. For the other
+installations, download it from
+[gitlab.com/alicevision/SphereDetectionModel](https://gitlab.com/alicevision/SphereDetectionModel), and either:
+
+- place it in the `models` folder of the plugin,
+- set `ALICEVISION_SPHERE_DETECTION_MODEL` to the path of the file, which takes precedence over the `models` folder,
+- or set its path in the `modelPath` attribute of the node.
+
+The model comes from the paper
 [Neural detection of spheres in images for lighting calibration](https://hal.science/hal-04160733) (Laurent Fainsin,
 Jean Mélou, Lilian Calvet, Axel Carlier, Jean-Denis Durou, QCAV 2023).
 
 The output is the same shape file as AliceVision (`detection.json`), with JSON numbers instead of strings.
 
-**GPU**: `useGpu` is off by default. The CUDA provider of the `pyonnxruntime-1.30.0` rez package fails to load
-(`libonnxruntime_providers_cuda.so: undefined symbol onnxruntime::GetEnvironmentVar`, even in an environment with only
-`pyonnxruntime`), and ONNX Runtime silently falls back to the CPU: the node logs a warning when this happens.
-On CPU, the detection takes ~0.8s per image at 320x240, like the C++ node.
+**GPU**: the detection runs on GPU by default (`useGpu`). It requires an NVIDIA GPU with a driver supporting CUDA 13 (580
+or newer). The CUDA libraries are installed with the plugin: the CUDA toolkit is not needed. If the GPU cannot be used,
+the detection falls back to the CPU and the node logs a warning. There is no GPU support on macOS.
+
+At 320x240, the detection takes ~0.06s per image on an RTX A4000 Laptop GPU (plus ~0.7s for the first image), and ~0.8s
+to 1s on CPU, like the C++ node.
 
 ## LightingCalibrationPy
 
