@@ -13,8 +13,10 @@ from typing import Optional
 
 import numpy as np
 
-from . import dataIO
+# Halide must be imported before OpenImageIO (dataIO): on Windows, OpenImageIO searches its DLLs on PATH, and may load
+# an outdated C++ runtime (msvcp140.dll) with which Halide cannot be loaded
 from . import halidePipelines as hp
+from . import dataIO
 
 
 @dataclass
