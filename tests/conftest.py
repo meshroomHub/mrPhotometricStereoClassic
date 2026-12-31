@@ -16,7 +16,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from makeSyntheticDataset import createSyntheticDataset, runCommand  # noqa: E402
-from photometricStereoHalide.photometricStereo import photometricStereo, PhotometricStereoParameters  # noqa: E402
+from photometricStereo.photometricStereo import photometricStereo, PhotometricStereoParameters  # noqa: E402
 
 MODEL = "${ALICEVISION_SPHERE_DETECTION_MODEL}"
 
@@ -46,7 +46,7 @@ def modelAvailable():
 @pytest.fixture(scope="session")
 def autoDetection(dataset, modelAvailable, tmp_path_factory):
     """ Automatic sphere detection on the whole dataset, run once (about 1s per image on CPU). """
-    from photometricStereoHalide import sphereDetection
+    from photometricStereo import sphereDetection
     outputPath = str(tmp_path_factory.mktemp("autoDetection") / "detection.json")
     sphereDetection.autoDetectSpheres(dataset.sfmPath, MODEL, outputPath)
     return outputPath

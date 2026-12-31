@@ -7,7 +7,7 @@ import json
 import numpy as np
 import pytest
 
-from photometricStereoHalide import dataIO
+from photometricStereo import dataIO
 
 
 def writeJson(path, lights):
